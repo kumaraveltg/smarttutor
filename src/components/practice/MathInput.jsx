@@ -6,6 +6,39 @@ import 'mathlive' // side-effect import: registers the <math-field> custom eleme
 // .value on the 'input' event, and push external value changes back in
 // (e.g. clearing it after send) with an effect. Everywhere else in the app
 // just sees a string value in and a string value out, same as a text input.
+// Extra keyboard tab for piecewise functions ({ brace) and comparison signs.
+if (typeof window !== 'undefined' && window.mathVirtualKeyboard) {
+  const piecewiseLayout = {
+    label: '{ }',
+    tooltip: 'Piecewise function',
+    rows: [
+      [
+        {
+          label: '{ 2 rows',
+          tooltip: 'Piecewise function with 2 rows',
+          insert: '\\begin{cases} #? & #? \\\\ #? & #? \\end{cases}',
+          width: 2,
+        },
+        {
+          label: '{ 3 rows',
+          tooltip: 'Piecewise function with 3 rows',
+          insert: '\\begin{cases} #? & #? \\\\ #? & #? \\\\ #? & #? \\end{cases}',
+          width: 2,
+        },
+        { label: '+ row', tooltip: 'Add a row', command: 'addRowAfter', width: 1.5 },
+      ],
+      [
+        { latex: '\\le' },
+        { latex: '\\ge' },
+        { latex: '<' },
+        { latex: '>' },
+        { latex: '\\ne' },
+      ],
+    ],
+  }
+
+  window.mathVirtualKeyboard.layouts = ['default', piecewiseLayout]
+}
 export default function MathInput({ value, onChange, onEnter, disabled, placeholder }) {
   const fieldRef = useRef(null)
 

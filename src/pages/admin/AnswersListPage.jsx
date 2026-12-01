@@ -134,7 +134,7 @@ export default function AnswersListPage() {
     )
   }, [selectedChapterId, chapters])
 
-  const lovOptions = (type) => lov.filter((r) => r.type === type)
+  const lovOptions = (type) => lov.filter((r) => r.type === type).sort((a,b)=> a.value.localeCompare(b.value))
   console.log('LOV types:', [...new Set(lov.map((r) => `[${r.type}]`))])
   const filtersReady = filters.board && filters.cls && filters.subject
 

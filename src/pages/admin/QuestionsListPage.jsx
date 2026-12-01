@@ -113,8 +113,9 @@ export default function QuestionsListPage() {
           }
     )
   }, [selectedChapterId, chapters])
+ 
 
-  const lovOptions = (type) => lov.filter((r) => r.type === type)
+  const lovOptions = (type) => lov.filter((r) => r.type === type).sort((a,b)=> a.value.localeCompare(b.value))
   const filtersReady = filters.board && filters.cls && filters.subject
 
   const treeChapters = useMemo(() => {

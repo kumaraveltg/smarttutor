@@ -9,6 +9,7 @@ import QuestionImages, { uploadImage } from './QuestionImages'
 import FunctionPlotter from '../../graph/FunctionPlotter';
 
 const API_BASE = 'http://127.0.0.1:8000'
+//const API_BASE = 'http://127.0.0.1:8005'
 
 const RESOURCE = 'questions'
 const LABEL = 'Question'
@@ -57,6 +58,16 @@ export default function QuestionsFormPage() {
   const [pendingImages, setPendingImages] = useState([])
   const [graph, setGraph] = useState(null)
   const [loaded, setLoaded] = useState(false)
+  const [saved, setSaved] = useState(false) 
+  const ordered = [...siblings].sort(
+  (a, b) =>
+    String(a.exercise_no || '').localeCompare(String(b.exercise_no || ''), undefined, { numeric: true }) ||
+    (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) ||
+    a.question_id - b.question_id
+)
+  const idx = ordered.findIndex((q) => q.question_id === Number(id))
+  const nextQuestion = !isNew && idx >= 0 ? ordered[idx + 1] : null
+  const prevQuestion = !isNew && idx > 0 ? ordered[idx - 1] : null
 
 
   useEffect(() => {
@@ -113,6 +124,7 @@ export default function QuestionsFormPage() {
 
 
   function setField(key, val) {
+    setSaved(false)
     setValues((v) => ({ ...v, [key]: val }))
   }
 
@@ -222,16 +234,16 @@ async function convertWordBeforeCaret(text, caret) {
 // into LaTeX so it can be checked before inserting.
  
 
-  async function handleSubmit(e) {
-    e.preventDefault()
-    if (!values.chapter_id) {
-      setError('No chapter selected. Open this page from a chapter in the Questions list (URL needs ?chapter=<id>).')
-      return
-    }
-    if (!chapter) {
-      setError('Chapter not found. Reload the page and try again.')
-      return
-    }
+    async function handleSubmit(e) {
+      e.preventDefault()
+      if (!values.chapter_id) {
+        setError('No chapter selected. Open this page from a chapter in the Questions list (URL needs ?chapter=<id>).')
+        return
+      }
+      if (!chapter) {
+        setError('Chapter not found. Reload the page and try again.')
+        return
+      }
     const exerciseNo = (values.exercise_no || '').trim()
     if (!exerciseNo) {
       setError('Exercise No is required.')
@@ -239,6 +251,7 @@ async function convertWordBeforeCaret(text, caret) {
     }
     setSaving(true)
     setError(null)
+    setSaved(false)
     try {
       // class, subject and medium always come from the chapter, so they cannot be mismatched.
       const payload = {
@@ -252,12 +265,16 @@ async function convertWordBeforeCaret(text, caret) {
       if (isNew) {
         const created = await adminApi.create(RESOURCE, payload, currentUser?.username)
         for (const f of pendingImages) await uploadImage(created.question_id, f)
+        setPendingImages([])
+        navigate(`/admin/questions/${created.question_id}?chapter=${chapter.chapter_id}`, { replace: true })
       } else {
         await adminApi.update(RESOURCE, id, payload, currentUser?.username)
+         setSaved(true)
       }
-      navigate(`/admin/questions?chapter=${chapter.chapter_id}`)
+      //navigate(`/admin/questions?chapter=${chapter.chapter_id}`)
     } catch (err) {
       setError('Save failed. Check required fields and try again.')
+      setSaved(false)
     } finally {
       setSaving(false)
     }
@@ -455,22 +472,52 @@ async function convertWordBeforeCaret(text, caret) {
         )}
       </div>
 
-      <div className="flex gap-2">
+       <div className="flex items-center gap-2">
         <button
           type="submit"
           disabled={saving}
           className="bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 rounded-md text-sm"
         >
           {saving ? 'Saving…' : 'Save'}
+         
         </button>
         <button
           type="button"
-          onClick={() => navigate(-1)}
+             onClick={() => navigate(`/admin/questions?chapter=${values.chapter_id}`)}
           className="px-4 py-2 rounded-md text-sm text-slate-600 hover:bg-slate-100"
         >
           Cancel
         </button>
+        {saved && <span className="text-sm text-green-600">Saved ✓</span>}
       </div>
+         {!isNew && (
+        <div className="flex items-center justify-between border-t border-slate-200 pt-4">
+          <button
+            type="button"
+            disabled={!prevQuestion}
+            onClick={() => navigate(`/admin/questions/${prevQuestion.question_id}?chapter=${values.chapter_id}`)}
+            className="px-4 py-2 rounded-md text-sm border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            ← Previous
+          </button>
+
+          {idx >= 0 && (
+            <span className="text-xs text-slate-500">
+              Question {idx + 1} of {ordered.length}
+            </span>
+          )}
+
+          <button
+            type="button"
+            disabled={!nextQuestion}
+            onClick={() => navigate(`/admin/questions/${nextQuestion.question_id}?chapter=${values.chapter_id}`)}
+            className="px-4 py-2 rounded-md text-sm border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Next →
+          </button>
+        </div>
+      )}
     </form>
   )
 }
+
