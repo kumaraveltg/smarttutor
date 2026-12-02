@@ -6,6 +6,7 @@ import { adminApi } from '../../api/adminApi'
 import { useAuth } from '../../auth/AuthContext'
 import MathText from '../../components/MathText'
 import { downloadTextFile } from '../../utils/downloadTextFile'
+import  QuestionJsonImport from '../admin/QuestionJsonImport'
 
 
 const RESOURCE = 'questions'
@@ -453,6 +454,7 @@ export default function QuestionsListPage() {
                       <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleImportFile} />
                     </label>
                   </div>
+                 
                     <Link
                       to={`/admin/questions/new?chapter=${selectedChapterId}`}
                       className="bg-brand-500 hover:bg-brand-600 text-white text-sm px-3 py-2 rounded-md"
@@ -461,12 +463,19 @@ export default function QuestionsListPage() {
                     </Link>
                   </div>
                 </div>
-
+                 <QuestionJsonImport
+                    classId={chapter.class_lov_id}
+                    subjectId={chapter.subject_lov_id}
+                    mediumId={chapter.medium_lov_id}
+                    chapterId={selectedChapterId}
+                    user={currentUser?.username}
+                    onDone={loadQuestions}
+                  />     
                 {notice && (
                   <div className={`mb-3 text-sm border rounded-md px-3 py-2 ${noticeStyle[notice.type]}`}>
                     {notice.text}
                   </div>
-                )}
+                )}                
                 {importErrors.length > 0 && (
                   <div className="mb-3 max-h-48 overflow-auto text-xs border border-amber-200 rounded-md bg-amber-50 p-2">
                     {importErrors.map((s, i) => (
