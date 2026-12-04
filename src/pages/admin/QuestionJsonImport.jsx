@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 // Adjust this path to wherever your adminApi lives.
 import { adminApi } from '../../api/adminApi';
+import MathText from '../../components/MathText';
 
 // Put this on the Questions page, next to your Excel import button.
 // Pass the ids already chosen in the left-side selectors:
@@ -11,6 +12,10 @@ import { adminApi } from '../../api/adminApi';
 //   { "exercise_no": "2.4", "questions": [ { "sort_order": 1, "translations": { "en": "...", "ta": "..." } } ] }
 // or several exercises in one file:
 //   { "exercises": [ { "exercise_no": "2.1", "questions": [...] }, { "exercise_no": "2.2", "questions": [...] } ] }
+//
+// `data` (optional): the same JSON passed in directly, e.g. from <TextbookExtract>.
+// Questions may carry "q_label" (book number like "2(iii)") and "needs_review"
+// (list of reasons); both are shown in the preview and ignored by the server.
 
 function normalise(json) {
   if (Array.isArray(json.exercises)) return json.exercises;
@@ -18,7 +23,7 @@ function normalise(json) {
   throw new Error('File has neither "exercises" nor "questions".');
 }
 
-export default function QuestionJsonImport({ classId, subjectId, mediumId, chapterId, user, onDone }) {
+export default function QuestionJsonImport({ classId, subjectId, mediumId, chapterId, user, onDone, data }) {
   const [exercises, setExercises] = useState([]);
   const [fileName, setFileName] = useState('');
   const [message, setMessage] = useState('');
@@ -27,6 +32,20 @@ export default function QuestionJsonImport({ classId, subjectId, mediumId, chapt
 
   const ready = classId && subjectId && mediumId && chapterId;
   const total = exercises.reduce((n, e) => n + e.questions.length, 0);
+  const flagged = exercises.reduce((n, e) => n + e.questions.filter((q) => q.needs_review?.length).length, 0);
+
+  // Data handed over from the textbook PDF extractor
+  useEffect(() => {
+    if (!data) return;
+    setErrors([]);
+    setMessage('');
+    try {
+      setExercises(normalise(data));
+      setFileName('From textbook PDF');
+    } catch (err) {
+      setMessage('Could not read the data: ' + err.message);
+    }
+  }, [data]);
 
   async function onFile(event) {
     const file = event.target.files && event.target.files[0];
@@ -79,6 +98,9 @@ export default function QuestionJsonImport({ classId, subjectId, mediumId, chapt
         <>
           <p>
             <b>{total}</b> question(s) in {exercises.length} exercise(s). Check them, then press Save.
+            {flagged > 0 && (
+              <span style={{ color: '#b45309' }}> {flagged} marked in orange need a careful look.</span>
+            )}
           </p>
           <div style={{ maxHeight: 320, overflow: 'auto', border: '1px solid #eee' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -86,6 +108,7 @@ export default function QuestionJsonImport({ classId, subjectId, mediumId, chapt
                 <tr>
                   <th style={th}>Exercise</th>
                   <th style={th}>No.</th>
+                  <th style={th}>Book</th>
                   <th style={th}>English</th>
                   <th style={th}>Tamil</th>
                 </tr>
@@ -93,19 +116,35 @@ export default function QuestionJsonImport({ classId, subjectId, mediumId, chapt
               <tbody>
                 {exercises.map((ex) =>
                   ex.questions.map((q, i) => (
-                    <tr key={`${ex.exercise_no}-${i}`}>
+                    <tr
+                      key={`${ex.exercise_no}-${i}`}
+                      style={q.needs_review?.length ? { background: '#fff7ed' } : undefined}
+                    >
                       <td style={td}>{ex.exercise_no}</td>
                       <td style={td}>{q.sort_order || i + 1}</td>
-                      <td style={{ ...td, whiteSpace: 'pre-wrap' }}>{q.translations?.en}</td>
-                      <td style={{ ...td, whiteSpace: 'pre-wrap' }}>{q.translations?.ta}</td>
+                      <td style={td}>
+                        {q.q_label || ''}
+                        {q.needs_review?.length > 0 && (
+                          <div style={{ color: '#b45309', fontSize: 11 }}>{q.needs_review.join('; ')}</div>
+                        )}
+                      </td>
+                      <td style={{ ...td, whiteSpace: 'pre-wrap' }}><MathText text={q.translations?.en || ''} /></td>
+                      <td style={{ ...td, whiteSpace: 'pre-wrap' }}><MathText text={q.translations?.ta || ''} /></td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
-          <button onClick={save} disabled={saving} style={{ marginTop: 8 }}>
+          <button onClick={save} disabled={saving || !ready} style={{ marginTop: 8 }}>
             {saving ? 'Saving...' : `Save ${total} questions`}
+          </button>
+          <button
+            onClick={() => { setExercises([]); setFileName(''); }}
+            disabled={saving}
+            style={{ marginTop: 8, marginLeft: 8 }}
+          >
+            Cancel
           </button>
         </>
       )}

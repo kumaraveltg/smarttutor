@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext'
 import MathText from '../../components/MathText'
 import { downloadTextFile } from '../../utils/downloadTextFile'
 import  QuestionJsonImport from '../admin/QuestionJsonImport'
+import TextbookExtract from '../admin/TextbookExtract'
 
 
 const RESOURCE = 'questions'
@@ -62,6 +63,7 @@ export default function QuestionsListPage() {
   const titleOf = (row) => (showTamil && row.title_ta ? row.title_ta : row.title_en) 
   const [importErrors, setImportErrors] = useState([])
   const [logImport, setLogImport] = useState(false)
+  const [extracted, setExtracted] = useState(null) // JSON from the textbook PDF, waiting in the import preview
 
   async function loadAll() {
     setLoading(true)
@@ -151,6 +153,7 @@ export default function QuestionsListPage() {
     setParams({ chapter: String(id) })
     setSearch('')
     setNotice(null)
+    setExtracted(null)
   }
 
   // All questions of the chapter, grouped by exercise number.
@@ -463,14 +466,19 @@ export default function QuestionsListPage() {
                     </Link>
                   </div>
                 </div>
-                 <QuestionJsonImport
-                    classId={chapter.class_lov_id}
-                    subjectId={chapter.subject_lov_id}
-                    mediumId={chapter.medium_lov_id}
-                    chapterId={selectedChapterId}
-                    user={currentUser?.username}
-                    onDone={loadQuestions}
-                  />     
+                <TextbookExtract onExtracted={setExtracted} />
+                <QuestionJsonImport
+                  classId={chapter.class_lov_id}
+                  subjectId={chapter.subject_lov_id}
+                  mediumId={chapter.medium_lov_id}
+                  chapterId={selectedChapterId}
+                  user={currentUser?.username}
+                  data={extracted}
+                  onDone={() => {
+                    setExtracted(null)
+                    loadQuestions()
+                  }}
+                />
                 {notice && (
                   <div className={`mb-3 text-sm border rounded-md px-3 py-2 ${noticeStyle[notice.type]}`}>
                     {notice.text}
